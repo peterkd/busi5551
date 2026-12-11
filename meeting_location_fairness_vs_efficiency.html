@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Meeting location: fairness vs. efficiency</title>
+<style>
+:root{color-scheme:light;--ink:#172b42;--muted:#52677b;--blue:#2874cb;--orange:#d98525;--purple:#8956bd;--green:#14845e;--line:#dce5ef}
+*{box-sizing:border-box}
+body{margin:0;background:#ffffff;color:var(--ink);font:16px/1.5 system-ui,-apple-system,sans-serif}
+main{max-width:1100px;margin:auto;padding:24px}
+.card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:24px;box-shadow:0 3px 12px #183b5b08}
+h2{margin:0 0 6px;font-size:28px}
+p{margin:6px 0 16px}.muted{color:var(--muted)}
+.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px}
+.plot{min-width:0}svg{width:100%;height:auto;display:block;overflow:visible;background:white}svg text{font-family:system-ui,sans-serif;fill:var(--muted);font-size:11px}
+.control{margin:12px 0}.control label{display:flex;justify-content:space-between;gap:10px;font-weight:600;font-size:14px}.control output{color:var(--blue);white-space:nowrap;font-variant-numeric:tabular-nums}
+input[type=range],select{width:100%;accent-color:var(--blue);cursor:ew-resize;margin:8px 0;padding:10px;border:1px solid #b9cde1;border-radius:6px;background:white;color:var(--ink);font:inherit}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:12px 0}.metric{background:#f8fafc;padding:10px;border-radius:7px;border:1px solid #edf2f7}.metric small{display:block;color:var(--muted);font-size:12px}.metric b{font-size:22px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.buttons{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}button{background:white;border:1px solid #b9cde1;color:#205b95;border-radius:6px;padding:8px 11px;font:600 13px system-ui;cursor:pointer}button:hover{background:#eaf3ff}
+.note{border-left:3px solid var(--green);padding:8px 12px;background:#f5faf8;margin-top:16px;font-size:14px}
+.legend{display:flex;flex-wrap:wrap;gap:15px;font-size:12px;color:var(--muted);margin-top:10px}.legend span:before{content:'';display:inline-block;width:10px;height:10px;background:var(--c);border-radius:50%;margin-right:5px}
+.outcome{margin-top:16px;padding:14px 16px;border:1px solid #c5d8ec;border-radius:8px;background:#f1f6fc;font-size:15px}.outcome strong{display:inline-block;margin-bottom:5px;color:#205b95}
+.objective-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}.objective{border:1px solid var(--line);border-top:4px solid var(--blue);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:6px;font-size:13px}.objective.fair{border-top-color:var(--orange)}.objective.efficient>b{color:var(--blue)}.objective.fair>b{color:#a45b0c}.objective strong{font-size:17px}.objective.chosen{background:#f1f6fc;outline:2px solid #8aaed5}.objective.fair.chosen{background:#fff7eb;outline-color:#d98525}.objective em{font-style:normal;font-weight:600}
+.learning-point{border-left:4px solid #2874cb;background:#eef4fa;padding:12px 16px;margin:12px 0 16px;border-radius:0 7px 7px 0;font-size:15px;line-height:1.5}.learning-point strong{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#205b95;margin-bottom:4px}
+.formula-panel{margin-top:22px;border:1px solid #c5d8ec;border-radius:9px;padding:16px;background:#f8fafc}.formula-panel h3{margin:0 0 4px;font-size:19px;color:#205b95}.formula-source{font-size:12px;color:var(--muted);margin:0 0 12px}.formula-block{border-top:1px solid var(--line);padding:12px 0}.formula-symbol{font-family:Cambria,Georgia,serif;font-size:19px;margin:6px 0;overflow-wrap:anywhere}.formula-live{background:#eaf2fb;border-radius:6px;padding:10px;color:#174d80;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;line-height:1.65}.formula-block small{display:block;color:var(--muted);margin-top:7px}
+footer{color:var(--muted);font-size:13px;padding:10px 0 30px}
+@media(max-width:720px){.layout,.objective-pair{grid-template-columns:1fr}.card{padding:16px}main{padding:12px}}
+.metric.optimal{background:#e5f5e9;border-color:#a8d8b2}
+.compact-formula{padding:8px 16px;height:82px;overflow:auto;font-size:12px;line-height:1.35}.compact-formula h3{font-size:15px;margin:0 0 4px;color:#205b95}.compact-calculations{display:grid;grid-template-columns:1fr 1fr;gap:3px 16px}.compact-calculations div:last-child{grid-column:1/-1}@media(max-width:720px){.compact-calculations{grid-template-columns:1fr}.compact-formula{height:82px}}
+</style>
+</head>
+<body>
+<main>
+<section class="card" id="case1">
+  <h2>Meeting location: fairness vs. efficiency</h2>
+  <div class="learning-point compact-formula" id="formula"></div>
+  
+  <div class="layout">
+    <div class="plot" id="plot"></div>
+    <div>
+      <div class="control">
+        <label for="objective"><span>Optimization objective</span><output id="objective-out"></output></label>
+        <select id="objective">
+          <option value="efficient">Efficiency — minimize combined distance</option>
+          <option value="fair">Fairness — minimize longest walk</option>
+        </select>
+      </div>
+      <div class="control">
+        <label for="x"><span>Meeting point on Main Street</span><output id="x-out"></output></label>
+        <input id="x" type="range" min="0" max="20" step="1" value="10">
+      </div>
+      <div class="buttons" id="buttons"></div>
+      <div class="metrics" id="metrics"></div>
+    </div>
+  </div>
+  <div class="outcome" id="result" aria-live="polite"></div>
+
+</section>
+<footer>Source: Lowe &amp; Chhajed (2008), <a href="https://epdf.mx/building-intuition-insights-from-basic-operations-management-models-and-principl.html">The Median Principle</a>, chapter 6. This standalone file is adapted from the user’s Example 1 interactive page and runs locally with no internet connection required.</footer>
+</main>
+<script>
+'use strict';
+const C=['#2874cb','#d98525','#8956bd','#14845e'], sum=a=>a.reduce((s,v)=>s+v,0), fmt=v=>Number(v.toFixed(2)).toLocaleString('en-US'), abs=Math.abs;
+const names=['Marc','Tej','Carrie'], homes=[0,3,20];
+const el=id=>document.getElementById(id);
+const svg=(s,h=200)=>`<svg viewBox="0 0 520 ${h}" role="img" aria-label="Interactive data visualization">${s}</svg>`;
+const line=(x,y,X,Y,c='#aab9c8',w=1,d='')=>`<line x1="${x}" y1="${y}" x2="${X}" y2="${Y}" stroke="${c}" stroke-width="${w}" ${d?'stroke-dasharray="'+d+'"':''}/>`;
+const txt=(x,y,t,c='',anchor='middle',size='11')=>`<text x="${x}" y="${y}" text-anchor="${anchor}" ${c?'style="fill:'+c+';font-size:'+size+'px"':'style="font-size:'+size+'px"'}>${t}</text>`;
+const dot=(x,y,c,r=5)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="white" stroke-width="1.5"/>`;
+function metric(label,v,highlight=false){return `<div class="metric${highlight?' optimal':''}"><small>${label}</small><b>${v}</b></div>`}
+function legend(labels,colors=C){return '<div class="legend">'+labels.map((v,i)=>`<span style="--c:${colors[i]}">${v}</span>`).join('')+'</div>'}
+function address(x){return `${101+100*x} Main Street`}
+function shortAddress(x){return `${101+100*x} Main`}
+function X(v){return 38+v/20*455}
+function walkingDistances(x){return homes.map(p=>abs(x-p))}
+function objectiveEff(x){return sum(homes.map(p=>abs(x-p)))/3}
+function objectiveFair(x){return Math.max(...homes.map(p=>abs(x-p)))}
+function street(x){
+  let s=line(35,52,485,52,'#677d91',2);
+  homes.forEach((v,i)=>{
+    s+=dot(X(v),52,C[i],6)+txt(X(v),17,names[i],C[i])+txt(X(v),31,shortAddress(v),C[i]);
+    let y=87+i*37;
+    s+=txt(35,y-7,`${names[i]}: ${fmt(abs(x-v))} blocks`,C[i],'start');
+    s+=`<rect x="${Math.min(X(x),X(v))}" y="${y}" width="${abs(X(x)-X(v))}" height="12" rx="4" fill="${C[i]}" opacity="0.9"></rect>`;
+    s+=dot(X(v),y+6,C[i],3);
+  });
+  s+=line(X(x),45,X(x),200,C[3],1.5,'4 3')+dot(X(x),52,C[3],8)+txt(X(x),214,'Current meeting point',C[3]);
+  return svg(s,220);
+}
+function graph(x){
+  let s='';
+  for(let v=0;v<=20;v+=5){
+    const y=150-v/20*125;
+    s+=line(38,y,493,y,'#e0e7ef')+txt(32,y+4,v,'','end');
+  }
+  // x-axis labels
+  s+=txt(X(10),182,shortAddress(10));
+  // objective curves
+  s+=`<polyline points="${[0,3,20].map(v=>X(v)+','+(150-objectiveEff(v)/20*125)).join(' ')}" fill="none" stroke="${C[0]}" stroke-width="2.5"/>`;
+  s+=`<polyline points="${[0,10,20].map(v=>X(v)+','+(150-objectiveFair(v)/20*125)).join(' ')}" fill="none" stroke="${C[1]}" stroke-width="2.5"/>`;
+  // mark optimal reference locations
+  s+=line(X(3),15,X(3),150,C[0],1,'3 4')+line(X(10),15,X(10),150,C[1],1,'3 4');
+  s+=txt(X(3),12,'Median / efficient optimum',C[0],'middle','10');
+  s+=txt(X(10),26,'Midpoint / fair optimum',C[1],'middle','10');
+  s+=dot(X(3),150-objectiveEff(3)/20*125,C[0],5)+dot(X(10),150-objectiveFair(10)/20*125,C[1],5);
+  // current selection
+  s+=line(X(x),20,X(x),150,C[3],1.5,'4 3')+dot(X(x),150-objectiveEff(x)/20*125,C[0],7)+dot(X(x),150-objectiveFair(x)/20*125,C[1],7);
+  // ensure home addresses are points on the graph
+  homes.forEach((v,i)=>{
+    s+=line(X(v),145,X(v),150,'#aebccc',1);
+    s+=dot(X(v),150,'#60758b',4);
+    s+=txt(X(v),182,shortAddress(v),C[i]);
+    s+=txt(X(v),196,names[i],C[i]);
+  });
+  return svg(s,210)+legend(['Efficiency: average walk','Fairness: longest walk','Current meeting point','Student homes'],[C[0],C[1],C[3],'#60758b']);
+}
+function cards(x,mode){
+  return `<div class="objective-pair"><div class="objective efficient ${x===3?'chosen':''}"><b>EFFICIENCY</b><strong>401 Main Street</strong><span>Marc 3 · Tej 0 · Carrie 17 blocks</span><span><b>Minimum total: 20 blocks</b> (6.67 average)</span><span>Longest walk: 17 blocks</span>${mode==='efficient'?'<em>Selected objective</em>':''}</div><div class="objective fair ${x===10?'chosen':''}"><b>FAIRNESS</b><strong>1101 Main Street</strong><span>Marc 10 · Tej 7 · Carrie 10 blocks</span><span><b>Minimum longest walk: 10 blocks</b></span><span>Total: 27 blocks (9 average)</span>${mode==='fair'?'<em>Selected objective</em>':''}</div></div>`;
+}
+function formulaView(x,mode){
+  const d=walkingDistances(x), total=sum(d), avg=total/3, longest=Math.max(...d);
+  return `<h3>Formula &amp; live calculation</h3><div class="compact-calculations"><div><b>Total:</b> Σ |x − aᵢ| = ${d.join(' + ')} = <b>${fmt(total)}</b> blocks</div><div><b>Average:</b> T(x)/3 = ${fmt(total)}/3 = <b>${fmt(avg)}</b> blocks</div><div><b>Longest:</b> max |x − aᵢ| = max(${d.join(', ')}) = <b>${fmt(longest)}</b> blocks</div></div>`;
+}
+let state={x:10,mode:'fair'}, lastAction='Initial scenario';
+function update(){
+  const x=state.x, mode=state.mode, d=walkingDistances(x), total=sum(d), avg=total/3, longest=Math.max(...d);
+  el('objective').value=mode; el('objective-out').textContent=mode==='efficient'?'Efficiency':'Fairness';
+  el('x').value=x; el('x-out').textContent=address(x);
+  el('plot').innerHTML=street(x)+graph(x)+cards(x,mode);
+  el('metrics').innerHTML=metric('Meeting address',address(x))+metric('Total blocks',fmt(total),total===20)+metric('Average blocks',fmt(avg))+metric('Longest walk',fmt(longest),longest===10);
+  el('formula').innerHTML=formulaView(x,mode);
+  el('result').innerHTML='<strong>Description</strong><br>'+
+    `The meeting point is <b>${address(x)}</b>. Marc walks ${fmt(d[0])} blocks, Tej ${fmt(d[1])}, and Carrie ${fmt(d[2])}. `+
+    `Together they walk ${fmt(total)} blocks (${fmt(avg)} each on average), and the longest individual walk is ${fmt(longest)} blocks. `+
+    (mode==='efficient'?'The efficient solution is <b>401 Main Street</b>.':'The fair solution is <b>1101 Main Street</b>.');
+}
+function optimizeSelected(){ state.x = state.mode==='efficient' ? 3 : 10; }
+[['Optimize selected objective',()=>optimizeSelected()],['Efficiency preset',()=>{state.mode='efficient';state.x=3;}],['Fairness preset',()=>{state.mode='fair';state.x=10;}],['Reset',()=>{state.mode='fair';state.x=10;}]].forEach(([label,fn])=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>{lastAction=label;fn();update()};el('buttons').append(b)});
+el('objective').addEventListener('change',e=>{state.mode=e.target.value;optimizeSelected();lastAction='Objective changed — optimal meeting point selected';update()});
+el('x').addEventListener('input',e=>{state.x=Number(e.target.value);if(state.x===3)state.mode='efficient';else if(state.x===10)state.mode='fair';lastAction='Slider changed';update()});
+update();
+</script>
+</body>
+</html>

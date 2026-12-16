@@ -136,7 +136,7 @@ function update(){
     (mode==='efficient'?'The efficient solution is <b>401 Main Street</b>.':'The fair solution is <b>1101 Main Street</b>.');
 }
 function optimizeSelected(){ state.x = state.mode==='efficient' ? 3 : 10; }
-[['Optimize selected objective',()=>optimizeSelected()],['Efficiency preset',()=>{state.mode='efficient';state.x=3;}],['Fairness preset',()=>{state.mode='fair';state.x=10;}],['Reset',()=>{state.mode='fair';state.x=10;}]].forEach(([label,fn])=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>{lastAction=label;fn();update()};el('buttons').append(b)});
+[['Optimize selected objective',()=>optimizeSelected()],['Optimize efficiency',()=>{state.mode='efficient';state.x=3;}],['Optimize fairness',()=>{state.mode='fair';state.x=10;}],['Reset',()=>{state.mode='fair';state.x=10;}]].forEach(([label,fn])=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>{lastAction=label;fn();update()};el('buttons').append(b)});
 el('objective').addEventListener('change',e=>{state.mode=e.target.value;optimizeSelected();lastAction='Objective changed — optimal meeting point selected';update()});
 el('x').addEventListener('input',e=>{state.x=Number(e.target.value);if(state.x===3)state.mode='efficient';else if(state.x===10)state.mode='fair';lastAction='Slider changed';update()});
 update();
